@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>VICE CITY ESCAPE</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none}
+body{background:#0d0221;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;overflow:hidden}
+#wrap{position:relative;width:400px;max-width:95vw;height:650px;max-height:90vh;border:3px solid #ff2a85;border-radius:16px;box-shadow:0 0 30px #ff2a85;overflow:hidden;background:#14141f}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;z-index:5}
+.box{background:rgba(13,2,33,.85);border:1.5px solid #00f0ff;padding:6px 12px;border-radius:8px}
+#money{font-size:18px;color:#39ff14;font-weight:900}
+#best{font-size:11px;color:#bbb}
+#stars{font-size:18px;letter-spacing:2px;color:#444}
+.on{color:#fc0;text-shadow:0 0 8px #fa0}
+#nitro-bg{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:180px;height:10px;background:#000;border:1px solid #00f0ff;border-radius:10px;overflow:hidden;z-index:5}
+#nitro{width:100%;height:100%;background:linear-gradient(90deg,#00f0ff,#ff2a85)}
+.ov{position:absolute;inset:0;background:rgba(13,2,33,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;z-index:10}
+.hide{display:none!important}
+h1{font-size:36px;font-weight:900;color:#ff2a85;text-shadow:0 0 15px #ff2a85;margin-bottom:10px}
+p{font-size:14px;color:#ddd;margin-bottom:20px;line-height:1.5}
+button.play{background:linear-gradient(45deg,#ff2a85,#ff7b00);color:#fff;border:none;padding:14px 36px;font-size:18px;font-weight:900;border-radius:50px;cursor:pointer;box-shadow:0 0 20px #ff2a85}
+#fscore{font-size:32px;color:#39ff14;font-weight:900;margin:10px 0 20px}
+#mob{display:none;position:absolute;bottom:35px;left:10px;right:10px;justify-content:space-between;z-index:6}
+@media(pointer:coarse){#mob{display:flex}}
+.tbtn{width:65px;height:65px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid #00f0ff;color:#fff;font-size:20px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="hud">
+<div class="box"><div id="money">$0</div><div id="best">RECORD: $0</div></div>
+<div class="box"><div id="stars"><span id="s1">★</span><span id="s2">★</span><span id="s3">★</span><span id="s4">★</span><span id="s5">★</span></div></div>
+</div>
+<div id="nitro-bg"><div id="nitro"></div></div>
+<canvas id="c" width="400" height="650"></canvas>
+<div id="start" class="ov">
+<h1>VICE CITY<br>ESCAPE</h1>
+<p>Frecce ⬅️ ➡️ o A/D per guidare<br>SPAZIO o W per il NITRO<br>Prendi i soldi ed evita la Polizia!</p>
+<button class="play" onclick="go()">GIOCA ORA</button>
+</div>
+<div id="over" class="ov hide">
+<h1>BUSTED!</h1>
+<p>La polizia ti ha preso</p>
+<div id="fscore">$0</div>
+<button class="play" onclick="go()">RIGIOCA</button>
+</div>
+<div id="mob">
+<button class="tbtn" id="bl">◀</button>
+<button class="tbtn" id="bn" style="border-color:#ff2a85;font-size:13px">NITRO</button>
+<button class="tbtn" id="br">▶</button>
+</div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let run=false,sc=0,best=localStorage.getItem('vc')||0;
+document.getElementById('best').innerText='RECORD: $'+best;
+let sp=5.5,bsp=5.5,nit=100,isN=false,ro=0,wl=1,fc=0;
+const p={x:180,y:510,w:40,h:72,ms:6.5};
+let en=[],ca=[],pt=[],k={};
+onkeydown=e=>{k[e.code]=1;if(e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW')isN=1};
+onkeyup=e=>{k[e.code]=0;if(e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW')isN=0};
+bl.ontouchstart=e=>{e.preventDefault();k['ArrowLeft']=1};bl.ontouchend=()=>k['ArrowLeft']=0;
+br.ontouchstart=e=>{e.preventDefault();k['ArrowRight']=1};br.ontouchend=()=>k['ArrowRight']=0;
+bn.ontouchstart=e=>{e.preventDefault();isN=1};bn.ontouchend=()=>isN=0;
+function go(){document.getElementById('start').classList.add('hide');document.getElementById('over').classList.add('hide');run=1;sc=0;bsp=5.5;nit=100;wl=1;p.x=180;en=[];ca=[];pt=[];hud();requestAnimationFrame(loop)}
+function die(){run=0;if(sc>best){best=sc;localStorage.setItem('vc',best);document.getElementById('best').innerText='RECORD: $'+best}document.getElementById('fscore').innerText='$'+sc;document.getElementById('over').classList.remove('hide')}
+function hud(){document.getElementById('money').innerText='$'+sc;wl=sc>=5000?5:sc>=3000?4:sc>=1500?3:sc>=500?2:1;for(let i=1;i<=5;i++)document.getElementById('s'+i).className=i<=wl?'on':''}
+function hit(a,b){return a.x+4<b.x+b.w-4&&a.x+a.w-4>b.x+4&&a.y+4<b.y+b.h-4&&a.y+a.h-4>b.y+4}
+function loop(){
+if(!run)return;fc++;
+if(isN&&nit>0){sp=bsp*1.65;nit-=.7;if(nit<0)nit=0}else{sp=bsp;if(nit<100)nit+=.25}
+document.getElementById('nitro').style.width=nit+'%';
+bsp=5.5+(wl*.85)+(sc/4000);
+if(k['ArrowLeft']||k['KeyA'])p.x-=p.ms;
+if(k['ArrowRight']||k['KeyD'])p.x+=p.ms;
+if(p.x<40)p.x=40;if(p.x>320)p.x=320;
+let sr=Math.max(26,65-(wl*8));
+if(fc%sr==0){let l=[60,140,220,300],lx=l[Math.floor(Math.random()*4)];if(!en.some(e=>Math.abs(e.y+90)<130))en.push({x:lx,y:-90,w:40,h:72,so:Math.random()*1.5})}
+if(fc%50==0){let l=[65,145,225,305],lx=l[Math.floor(Math.random()*4)];ca.push({x:lx,y:-40,w:28,h:28})}
+x.clearRect(0,0,400,650);
+x.fillStyle='#181828';x.fillRect(35,0,330,650);
+x.fillStyle='#240b36';x.fillRect(0,0,35,650);x.fillRect(365,0,35,650);
+x.fillStyle='#ff2a85';x.fillRect(33,0,4,650);x.fillStyle='#00f0ff';x.fillRect(363,0,4,650);
+ro+=sp;if(ro>=60)ro=0;x.fillStyle='rgba(255,255,255,.35)';
+for(let y=-60;y<650;y+=60){x.fillRect(118,y+ro,4,32);x.fillRect(198,y+ro,6,32);x.fillRect(278,y+ro,4,32)}
+for(let i=ca.length-1;i>=0;i--){let o=ca[i];o.y+=sp;x.fillStyle='#1db954';x.fillRect(o.x,o.y,o.w,o.h);x.fillStyle='#fff';x.font='bold 18px sans-serif';x.fillText('$',o.x+9,o.y+21);if(hit(p,o)){sc+=100;ca.splice(i,1);hud();continue}if(o.y>650)ca.splice(i,1)}
+for(let i=en.length-1;i>=0;i--){let e=en[i];e.y+=sp*.82+e.so;x.fillStyle='#111';x.fillRect(e.x,e.y,e.w,e.h);x.fillStyle='#eee';x.fillRect(e.x+2,e.y+22,e.w-4,26);let b=Math.floor(fc/8)%2==0;x.fillStyle=b?'#f03':'#06f';x.fillRect(e.x+6,e.y+30,12,6);x.fillStyle=!b?'#f03':'#06f';x.fillRect(e.x+22,e.y+30,12,6);if(hit(p,e)){die();return}if(e.y>650){sc+=25;hud();en.splice(i,1)}}
+if(isN&&nit>0){x.fillStyle='#00f0ff';x.fillRect(p.x+12,p.y+p.h,16,20)}
+x.fillStyle='#fff';x.fillRect(p.x,p.y,p.w,p.h);x.fillStyle='#ff2a85';x.fillRect(p.x+15,p.y+4,10,p.h-8);x.fillStyle='#111';x.fillRect(p.x+6,p.y+18,p.w-12,16);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
